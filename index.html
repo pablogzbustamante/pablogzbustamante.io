@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador de Equilibrios de Nash</title>
+<style>
+body {
+    font-family: Arial, sans-serif;
+    margin: 0;
+    background: #f4f6f8;
+    color: #1f2937;
+}
+
+header {
+    background: #111827;
+    color: white;
+    padding: 24px;
+}
+
+main {
+    padding: 24px;
+    max-width: 1200px;
+    margin: auto;
+}
+
+h1 {
+    margin: 0 0 8px 0;
+    font-size: 28px;
+}
+
+p {
+    line-height: 1.5;
+}
+
+.card {
+    background: white;
+    padding: 20px;
+    border-radius: 12px;
+    margin-bottom: 20px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+}
+
+.controls {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 16px;
+}
+
+button {
+    border: none;
+    background: #2563eb;
+    color: white;
+    padding: 10px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+button.secondary {
+    background: #6b7280;
+}
+
+button:hover {
+    opacity: 0.9;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    background: white;
+    overflow: hidden;
+    border-radius: 12px;
+}
+
+th, td {
+    padding: 10px;
+    border-bottom: 1px solid #e5e7eb;
+    text-align: center;
+    font-size: 14px;
+}
+
+th {
+    background: #111827;
+    color: white;
+}
+
+td.strategy {
+    text-align: left;
+}
+
+input {
+    width: 70px;
+    padding: 6px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    text-align: center;
+}
+
+.nash {
+    background: #dcfce7;
+}
+
+.not-nash {
+    background: white;
+}
+
+.badge {
+    padding: 5px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.badge-nash {
+    background: #16a34a;
+    color: white;
+}
+
+.badge-no {
+    background: #e5e7eb;
+    color: #374151;
+}
+
+.summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+}
+
+.box {
+    background: #f9fafb;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    padding: 14px;
+}
+
+.box strong {
+    display: block;
+    margin-bottom: 6px;
+}
+
+.equilibria-list {
+    margin-top: 12px;
+    padding-left: 18px;
+}
+</style>
+</head>
+<body>
+
+<header>
+    <h1>Simulador de Equilibrios de Nash</h1>
+    <p>Modelo laboral de tres jugadores: J1, J2 y J3. Los costos son minimizados por cada jugador.</p>
+</header>
+
+<main>
+
+<section class="card">
+    <h2>Descripción del modelo</h2>
+    <p>
+        Este simulador representa el caso como un juego estratégico de tres jugadores. 
+        Cada fila corresponde a un perfil estratégico completo. 
+        Un perfil es equilibrio de Nash si ningún jugador puede reducir su costo cambiando unilateralmente su propia estrategia, manteniendo fijas las estrategias de los demás.
+    </p>
+
+    <div class="summary">
+        <div class="box">
+            <strong>J1</strong>
+            A: Entregar directo<br>
+            B: No entregar<br>
+            C: Formalizar
+        </div>
+        <div class="box">
+            <strong>J2</strong>
+            BI: Bloquear informalmente<br>
+            AF: Aceptar formalización
+        </div>
+        <div class="box">
+            <strong>J3</strong>
+            PI: Presionar informalmente<br>
+            AF: Aceptar formalización
+        </div>
+    </div>
+
+    <div class="controls">
+        <button onclick="calcular()">Calcular equilibrios</button>
+        <button class="secondary" onclick="restaurar()">Restaurar valores base</button>
+        <button class="secondary" onclick="variarCostos()">Variar costos aleatoriamente</button>
+    </div>
+</section>
+
+<section class="card">
+    <h2>Resultado</h2>
+    <div id="resultado"></div>
+</section>
+
+<section class="card">
+    <h2>Matriz editable de costos</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>J1</th>
+                <th>J2</th>
+                <th>J3</th>
+                <th>Costo J1</th>
+                <th>Costo J2</th>
+                <th>Costo J3</th>
+                <th>Estado</th>
+            </tr>
+        </thead>
+        <tbody id="tabla"></tbody>
+    </table>
+</section>
+
+</main>
+
+<script>
+const estrategiasJ1 = ["A: Entregar directo", "B: No entregar", "C: Formalizar"];
+const estrategiasJ2 = ["BI: Bloquear informalmente", "AF: Aceptar formalización"];
+const estrategiasJ3 = ["PI: Presionar informalmente", "AF: Aceptar formalización"];
+
+const base = [
+    { j1: 0, j2: 0, j3: 0, c: [26, 9, 1] },
+    { j1: 0, j2: 0, j3: 1, c: [24, 8, 2] },
+    { j1: 0, j2: 1, j3: 0, c: [18, 5, 1] },
+    { j1: 0, j2: 1, j3: 1, c: [15, 4, 3] },
+
+    { j1: 1, j2: 0, j3: 0, c: [28, 2, 9] },
+    { j1: 1, j2: 0, j3: 1, c: [22, 3, 6] },
+    { j1: 1, j2: 1, j3: 0, c: [30, 5, 9] },
+    { j1: 1, j2: 1, j3: 1, c: [20, 4, 5] },
+
+    { j1: 2, j2: 0, j3: 0, c: [13, 5, 4] },
+    { j1: 2, j2: 0, j3: 1, c: [10, 4, 3] },
+    { j1: 2, j2: 1, j3: 0, c: [11, 3, 4] },
+    { j1: 2, j2: 1, j3: 1, c: [7, 2, 2] }
+];
+
+let perfiles = JSON.parse(JSON.stringify(base));
+
+function renderizar() {
+    const tabla = document.getElementById("tabla");
+    tabla.innerHTML = "";
+
+    perfiles.forEach((p, i) => {
+        const fila = document.createElement("tr");
+        fila.id = `fila-${i}`;
+        fila.innerHTML = `
+            <td class="strategy">${estrategiasJ1[p.j1]}</td>
+            <td class="strategy">${estrategiasJ2[p.j2]}</td>
+            <td class="strategy">${estrategiasJ3[p.j3]}</td>
+            <td><input type="number" value="${p.c[0]}" onchange="actualizarCosto(${i}, 0, this.value)"></td>
+            <td><input type="number" value="${p.c[1]}" onchange="actualizarCosto(${i}, 1, this.value)"></td>
+            <td><input type="number" value="${p.c[2]}" onchange="actualizarCosto(${i}, 2, this.value)"></td>
+            <td id="estado-${i}"></td>
+        `;
+        tabla.appendChild(fila);
+    });
+
+    calcular();
+}
+
+function actualizarCosto(i, jugador, valor) {
+    perfiles[i].c[jugador] = Number(valor);
+    calcular();
+}
+
+function esMejorRespuestaJ1(p) {
+    const alternativas = perfiles.filter(x => x.j2 === p.j2 && x.j3 === p.j3);
+    const minimo = Math.min(...alternativas.map(x => x.c[0]));
+    return p.c[0] === minimo;
+}
+
+function esMejorRespuestaJ2(p) {
+    const alternativas = perfiles.filter(x => x.j1 === p.j1 && x.j3 === p.j3);
+    const minimo = Math.min(...alternativas.map(x => x.c[1]));
+    return p.c[1] === minimo;
+}
+
+function esMejorRespuestaJ3(p) {
+    const alternativas = perfiles.filter(x => x.j1 === p.j1 && x.j2 === p.j2);
+    const minimo = Math.min(...alternativas.map(x => x.c[2]));
+    return p.c[2] === minimo;
+}
+
+function calcular() {
+    const equilibrios = [];
+
+    perfiles.forEach((p, i) => {
+        const nash = esMejorRespuestaJ1(p) && esMejorRespuestaJ2(p) && esMejorRespuestaJ3(p);
+        const fila = document.getElementById(`fila-${i}`);
+        const estado = document.getElementById(`estado-${i}`);
+
+        if (nash) {
+            fila.className = "nash";
+            estado.innerHTML = `<span class="badge badge-nash">Nash</span>`;
+            equilibrios.push(p);
+        } else {
+            fila.className = "not-nash";
+            estado.innerHTML = `<span class="badge badge-no">No Nash</span>`;
+        }
+    });
+
+    mostrarResultado(equilibrios);
+}
+
+function mostrarResultado(equilibrios) {
+    const resultado = document.getElementById("resultado");
+
+    if (equilibrios.length === 0) {
+        resultado.innerHTML = `
+            <p><strong>No hay equilibrio de Nash puro con los costos actuales.</strong></p>
+            <p>Esto no significa que no exista equilibrio en general. Puede existir un equilibrio mixto, pero este simulador solo evalúa equilibrios puros.</p>
+        `;
+        return;
+    }
+
+    let html = `<p><strong>Equilibrios de Nash puros encontrados: ${equilibrios.length}</strong></p><ol class="equilibria-list">`;
+
+    equilibrios.forEach(p => {
+        html += `
+            <li>
+                ${estrategiasJ1[p.j1]} |
+                ${estrategiasJ2[p.j2]} |
+                ${estrategiasJ3[p.j3]}
+                <br>
+                Costos: J1 = ${p.c[0]}, J2 = ${p.c[1]}, J3 = ${p.c[2]}
+            </li>
+        `;
+    });
+
+    html += `</ol>`;
+    resultado.innerHTML = html;
+}
+
+function restaurar() {
+    perfiles = JSON.parse(JSON.stringify(base));
+    renderizar();
+}
+
+function variarCostos() {
+    perfiles.forEach(p => {
+        p.c = p.c.map(x => {
+            const cambio = Math.floor(Math.random() * 9) - 4;
+            return Math.max(0, x + cambio);
+        });
+    });
+    renderizar();
+}
+
+renderizar();
+</script>
+
+</body>
+</html>
