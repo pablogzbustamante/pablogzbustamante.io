@@ -20,13 +20,17 @@ header {
 
 main {
     padding: 24px;
-    max-width: 1200px;
+    max-width: 1250px;
     margin: auto;
 }
 
 h1 {
     margin: 0 0 8px 0;
     font-size: 28px;
+}
+
+h2 {
+    margin-top: 0;
 }
 
 p {
@@ -39,6 +43,11 @@ p {
     border-radius: 12px;
     margin-bottom: 20px;
     box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+}
+
+.model-header {
+    border-left: 6px solid #2563eb;
+    padding-left: 16px;
 }
 
 .controls {
@@ -127,6 +136,7 @@ input {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
     gap: 12px;
+    margin-top: 16px;
 }
 
 .box {
@@ -145,6 +155,12 @@ input {
     margin-top: 12px;
     padding-left: 18px;
 }
+
+.model-separator {
+    margin: 42px 0 24px;
+    border: none;
+    border-top: 2px solid #d1d5db;
+}
 </style>
 </head>
 <body>
@@ -156,12 +172,68 @@ input {
 
 <main>
 
-<section class="card">
-    <h2>Descripción del modelo</h2>
+<section class="card model-header">
+    <h2>Parte I: Modelo original con dos estrategias</h2>
     <p>
-        Este simulador representa el caso como un juego estratégico de tres jugadores. 
-        Cada fila corresponde a un perfil estratégico completo. 
-        Un perfil es equilibrio de Nash si ningún jugador puede reducir su costo cambiando unilateralmente su propia estrategia, manteniendo fijas las estrategias de los demás.
+        Este modelo representa el caso con las estrategias originales. J1 solo puede elegir entre entregar la información o callar. 
+        El objetivo es observar que, bajo esta estructura restringida, no aparece un equilibrio de Nash puro estable.
+    </p>
+
+    <div class="summary">
+        <div class="box">
+            <strong>J1</strong>
+            A: Entregar directo<br>
+            B: Callar / no entregar
+        </div>
+        <div class="box">
+            <strong>J2</strong>
+            R: Reclamar / bloquear<br>
+            N: No reclamar
+        </div>
+        <div class="box">
+            <strong>J3</strong>
+            P: Presionar / escalar<br>
+            NP: No presionar
+        </div>
+    </div>
+
+    <div class="controls">
+        <button onclick="calcular('original')">Calcular equilibrios</button>
+        <button class="secondary" onclick="restaurar('original')">Restaurar valores base</button>
+        <button class="secondary" onclick="variarCostos('original')">Variar costos aleatoriamente</button>
+    </div>
+</section>
+
+<section class="card">
+    <h2>Resultado del modelo original</h2>
+    <div id="resultado-original"></div>
+</section>
+
+<section class="card">
+    <h2>Matriz editable de costos: modelo original</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>J1</th>
+                <th>J2</th>
+                <th>J3</th>
+                <th>Costo J1</th>
+                <th>Costo J2</th>
+                <th>Costo J3</th>
+                <th>Estado</th>
+            </tr>
+        </thead>
+        <tbody id="tabla-original"></tbody>
+    </table>
+</section>
+
+<hr class="model-separator">
+
+<section class="card model-header">
+    <h2>Parte II: Modelo extendido con posibilidad de nueva estrategia</h2>
+    <p>
+        Este modelo introduce una tercera estrategia para J1: formalizar. 
+        La formalización permite transformar el juego, reducir el riesgo de confidencialidad y observar cómo puede emerger un equilibrio de Nash puro.
     </p>
 
     <div class="summary">
@@ -184,19 +256,19 @@ input {
     </div>
 
     <div class="controls">
-        <button onclick="calcular()">Calcular equilibrios</button>
-        <button class="secondary" onclick="restaurar()">Restaurar valores base</button>
-        <button class="secondary" onclick="variarCostos()">Variar costos aleatoriamente</button>
+        <button onclick="calcular('extendido')">Calcular equilibrios</button>
+        <button class="secondary" onclick="restaurar('extendido')">Restaurar valores base</button>
+        <button class="secondary" onclick="variarCostos('extendido')">Variar costos aleatoriamente</button>
     </div>
 </section>
 
 <section class="card">
-    <h2>Resultado</h2>
-    <div id="resultado"></div>
+    <h2>Resultado del modelo extendido</h2>
+    <div id="resultado-extendido"></div>
 </section>
 
 <section class="card">
-    <h2>Matriz editable de costos</h2>
+    <h2>Matriz editable de costos: modelo extendido</h2>
     <table>
         <thead>
             <tr>
@@ -209,88 +281,113 @@ input {
                 <th>Estado</th>
             </tr>
         </thead>
-        <tbody id="tabla"></tbody>
+        <tbody id="tabla-extendido"></tbody>
     </table>
 </section>
 
 </main>
 
 <script>
-const estrategiasJ1 = ["A: Entregar directo", "B: No entregar", "C: Formalizar"];
-const estrategiasJ2 = ["BI: Bloquear informalmente", "AF: Aceptar formalización"];
-const estrategiasJ3 = ["PI: Presionar informalmente", "AF: Aceptar formalización"];
+const modelos = {
+    original: {
+        estrategiasJ1: ["A: Entregar directo", "B: Callar / no entregar"],
+        estrategiasJ2: ["R: Reclamar / bloquear", "N: No reclamar"],
+        estrategiasJ3: ["P: Presionar / escalar", "NP: No presionar"],
+        base: [
+            { j1: 0, j2: 0, j3: 0, c: [32, 1, 5] },
+            { j1: 0, j2: 0, j3: 1, c: [24, 1, 1] },
+            { j1: 0, j2: 1, j3: 0, c: [14, 5, 5] },
+            { j1: 0, j2: 1, j3: 1, c: [10, 5, 1] },
+            { j1: 1, j2: 0, j3: 0, c: [30, 6, 1] },
+            { j1: 1, j2: 0, j3: 1, c: [16, 6, 5] },
+            { j1: 1, j2: 1, j3: 0, c: [22, 1, 1] },
+            { j1: 1, j2: 1, j3: 1, c: [12, 1, 5] }
+        ]
+    },
+    extendido: {
+        estrategiasJ1: ["A: Entregar directo", "B: No entregar", "C: Formalizar"],
+        estrategiasJ2: ["BI: Bloquear informalmente", "AF: Aceptar formalización"],
+        estrategiasJ3: ["PI: Presionar informalmente", "AF: Aceptar formalización"],
+        base: [
+            { j1: 0, j2: 0, j3: 0, c: [26, 9, 1] },
+            { j1: 0, j2: 0, j3: 1, c: [24, 8, 2] },
+            { j1: 0, j2: 1, j3: 0, c: [18, 5, 1] },
+            { j1: 0, j2: 1, j3: 1, c: [15, 4, 3] },
+            { j1: 1, j2: 0, j3: 0, c: [28, 2, 9] },
+            { j1: 1, j2: 0, j3: 1, c: [22, 3, 6] },
+            { j1: 1, j2: 1, j3: 0, c: [30, 5, 9] },
+            { j1: 1, j2: 1, j3: 1, c: [20, 4, 5] },
+            { j1: 2, j2: 0, j3: 0, c: [13, 5, 4] },
+            { j1: 2, j2: 0, j3: 1, c: [10, 4, 3] },
+            { j1: 2, j2: 1, j3: 0, c: [11, 3, 4] },
+            { j1: 2, j2: 1, j3: 1, c: [7, 2, 2] }
+        ]
+    }
+};
 
-const base = [
-    { j1: 0, j2: 0, j3: 0, c: [26, 9, 1] },
-    { j1: 0, j2: 0, j3: 1, c: [24, 8, 2] },
-    { j1: 0, j2: 1, j3: 0, c: [18, 5, 1] },
-    { j1: 0, j2: 1, j3: 1, c: [15, 4, 3] },
+const datos = {
+    original: JSON.parse(JSON.stringify(modelos.original.base)),
+    extendido: JSON.parse(JSON.stringify(modelos.extendido.base))
+};
 
-    { j1: 1, j2: 0, j3: 0, c: [28, 2, 9] },
-    { j1: 1, j2: 0, j3: 1, c: [22, 3, 6] },
-    { j1: 1, j2: 1, j3: 0, c: [30, 5, 9] },
-    { j1: 1, j2: 1, j3: 1, c: [20, 4, 5] },
-
-    { j1: 2, j2: 0, j3: 0, c: [13, 5, 4] },
-    { j1: 2, j2: 0, j3: 1, c: [10, 4, 3] },
-    { j1: 2, j2: 1, j3: 0, c: [11, 3, 4] },
-    { j1: 2, j2: 1, j3: 1, c: [7, 2, 2] }
-];
-
-let perfiles = JSON.parse(JSON.stringify(base));
-
-function renderizar() {
-    const tabla = document.getElementById("tabla");
+function renderizar(modeloId) {
+    const modelo = modelos[modeloId];
+    const perfiles = datos[modeloId];
+    const tabla = document.getElementById(`tabla-${modeloId}`);
     tabla.innerHTML = "";
 
     perfiles.forEach((p, i) => {
         const fila = document.createElement("tr");
-        fila.id = `fila-${i}`;
+        fila.id = `fila-${modeloId}-${i}`;
         fila.innerHTML = `
-            <td class="strategy">${estrategiasJ1[p.j1]}</td>
-            <td class="strategy">${estrategiasJ2[p.j2]}</td>
-            <td class="strategy">${estrategiasJ3[p.j3]}</td>
-            <td><input type="number" value="${p.c[0]}" onchange="actualizarCosto(${i}, 0, this.value)"></td>
-            <td><input type="number" value="${p.c[1]}" onchange="actualizarCosto(${i}, 1, this.value)"></td>
-            <td><input type="number" value="${p.c[2]}" onchange="actualizarCosto(${i}, 2, this.value)"></td>
-            <td id="estado-${i}"></td>
+            <td class="strategy">${modelo.estrategiasJ1[p.j1]}</td>
+            <td class="strategy">${modelo.estrategiasJ2[p.j2]}</td>
+            <td class="strategy">${modelo.estrategiasJ3[p.j3]}</td>
+            <td><input type="number" value="${p.c[0]}" onchange="actualizarCosto('${modeloId}', ${i}, 0, this.value)"></td>
+            <td><input type="number" value="${p.c[1]}" onchange="actualizarCosto('${modeloId}', ${i}, 1, this.value)"></td>
+            <td><input type="number" value="${p.c[2]}" onchange="actualizarCosto('${modeloId}', ${i}, 2, this.value)"></td>
+            <td id="estado-${modeloId}-${i}"></td>
         `;
         tabla.appendChild(fila);
     });
 
-    calcular();
+    calcular(modeloId);
 }
 
-function actualizarCosto(i, jugador, valor) {
-    perfiles[i].c[jugador] = Number(valor);
-    calcular();
+function actualizarCosto(modeloId, i, jugador, valor) {
+    datos[modeloId][i].c[jugador] = Number(valor);
+    calcular(modeloId);
 }
 
-function esMejorRespuestaJ1(p) {
+function esMejorRespuestaJ1(modeloId, p) {
+    const perfiles = datos[modeloId];
     const alternativas = perfiles.filter(x => x.j2 === p.j2 && x.j3 === p.j3);
     const minimo = Math.min(...alternativas.map(x => x.c[0]));
     return p.c[0] === minimo;
 }
 
-function esMejorRespuestaJ2(p) {
+function esMejorRespuestaJ2(modeloId, p) {
+    const perfiles = datos[modeloId];
     const alternativas = perfiles.filter(x => x.j1 === p.j1 && x.j3 === p.j3);
     const minimo = Math.min(...alternativas.map(x => x.c[1]));
     return p.c[1] === minimo;
 }
 
-function esMejorRespuestaJ3(p) {
+function esMejorRespuestaJ3(modeloId, p) {
+    const perfiles = datos[modeloId];
     const alternativas = perfiles.filter(x => x.j1 === p.j1 && x.j2 === p.j2);
     const minimo = Math.min(...alternativas.map(x => x.c[2]));
     return p.c[2] === minimo;
 }
 
-function calcular() {
+function calcular(modeloId) {
+    const perfiles = datos[modeloId];
     const equilibrios = [];
 
     perfiles.forEach((p, i) => {
-        const nash = esMejorRespuestaJ1(p) && esMejorRespuestaJ2(p) && esMejorRespuestaJ3(p);
-        const fila = document.getElementById(`fila-${i}`);
-        const estado = document.getElementById(`estado-${i}`);
+        const nash = esMejorRespuestaJ1(modeloId, p) && esMejorRespuestaJ2(modeloId, p) && esMejorRespuestaJ3(modeloId, p);
+        const fila = document.getElementById(`fila-${modeloId}-${i}`);
+        const estado = document.getElementById(`estado-${modeloId}-${i}`);
 
         if (nash) {
             fila.className = "nash";
@@ -302,11 +399,12 @@ function calcular() {
         }
     });
 
-    mostrarResultado(equilibrios);
+    mostrarResultado(modeloId, equilibrios);
 }
 
-function mostrarResultado(equilibrios) {
-    const resultado = document.getElementById("resultado");
+function mostrarResultado(modeloId, equilibrios) {
+    const modelo = modelos[modeloId];
+    const resultado = document.getElementById(`resultado-${modeloId}`);
 
     if (equilibrios.length === 0) {
         resultado.innerHTML = `
@@ -321,9 +419,9 @@ function mostrarResultado(equilibrios) {
     equilibrios.forEach(p => {
         html += `
             <li>
-                ${estrategiasJ1[p.j1]} |
-                ${estrategiasJ2[p.j2]} |
-                ${estrategiasJ3[p.j3]}
+                ${modelo.estrategiasJ1[p.j1]} |
+                ${modelo.estrategiasJ2[p.j2]} |
+                ${modelo.estrategiasJ3[p.j3]}
                 <br>
                 Costos: J1 = ${p.c[0]}, J2 = ${p.c[1]}, J3 = ${p.c[2]}
             </li>
@@ -334,22 +432,23 @@ function mostrarResultado(equilibrios) {
     resultado.innerHTML = html;
 }
 
-function restaurar() {
-    perfiles = JSON.parse(JSON.stringify(base));
-    renderizar();
+function restaurar(modeloId) {
+    datos[modeloId] = JSON.parse(JSON.stringify(modelos[modeloId].base));
+    renderizar(modeloId);
 }
 
-function variarCostos() {
-    perfiles.forEach(p => {
+function variarCostos(modeloId) {
+    datos[modeloId].forEach(p => {
         p.c = p.c.map(x => {
             const cambio = Math.floor(Math.random() * 9) - 4;
             return Math.max(0, x + cambio);
         });
     });
-    renderizar();
+    renderizar(modeloId);
 }
 
-renderizar();
+renderizar("original");
+renderizar("extendido");
 </script>
 
 </body>
